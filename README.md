@@ -1,9 +1,14 @@
 # Jarvis for Android
 
+## Documentation reconciliation — 2026-12-16
+
+This standalone connection frontend is maintained at NPFS-STARS/Jarvis-Android; its companion is NPFS-STARS/Jarvis-Windows. Main includes long-press copy/paste correction and shared maintainability policy. The previously signed v0.1.2 retains its own source and evidence; later changes do not confirm a newly signed or published APK. Backend exclusion and privacy boundaries remain.
+
+
 **A standalone, open-source Android frontend for the private Jarvis AI coordinator.** This repository contains the Android client only; it does not contain Jarvis's model, memory vault, execution engine, API keys, personal data or backend source.
 
-**Main Jarvis project:** [NPFS42/Jarvis-Local-Agent](https://github.com/NPFS42/Jarvis-Local-Agent) (currently private; access is intentionally restricted).
-**Windows frontend:** [NPFS42/Jarvis-Windows](https://github.com/NPFS42/Jarvis-Windows).
+**Main Jarvis project:** [NPFS-STARS/Jarvis-Local-Agent](https://github.com/NPFS-STARS/Jarvis-Local-Agent) (currently private; access is intentionally restricted).
+**Windows frontend:** [NPFS-STARS/Jarvis-Windows](https://github.com/NPFS-STARS/Jarvis-Windows).
 **License:** AGPL-3.0-only, for project-owned frontend code (see LICENSE). Android and Gradle upstream components retain their licenses.
 
 ## Download (preview)
