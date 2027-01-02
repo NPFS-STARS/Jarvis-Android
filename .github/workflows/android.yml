@@ -1,48 +1,49 @@
-# STARS/NPFS local-first policy: hosted validation explicitly deferred; private runners are not exposed to public PRs.
-name: Jarvis Android frontend checks
+# STARS local-first: the verified Home Windows Android lane, no hosted fallback.
+name: Jarvis Android frontend checks (Home Android)
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    # DEFERRED: hosted allowance exhausted; use a reviewed isolated local build.
-    if: ${{ false }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    if: github.repository == 'NPFS-STARS/Jarvis-Android' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor == 'NPFS42' && github.triggering_actor == 'NPFS42'
+    runs-on:
+      group: npfs-private-ci
+      labels: [self-hosted, Windows, X64, npfs-stars, home-windows]
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: cmd
+    env:
+      ANDROID_HOME: C:\ProgramData\STARS\CI\stars-aim-windows\runner\_sdk
+      ANDROID_SDK_ROOT: C:\ProgramData\STARS\CI\stars-aim-windows\runner\_sdk
     steps:
+      - name: Verify restricted Home Android runner and cache
+        run: |
+          @echo off
+          if /I not "%RUNNER_NAME%"=="npfs-stars-home-windows" exit /b 11
+          whoami /user | findstr /c:"S-1-5-20" >nul || exit /b 12
+          "C:\Program Files\nodejs\node.exe" -e "const fs=require('node:fs'),p=require('node:path');const d=p.join(process.env.RUNNER_TOOL_CACHE,'stars-android','gradle');const b=fs.statfsSync(process.env.RUNNER_TEMP,{bigint:true});if(b.bavail*b.bsize<4294967296n)process.exit(13);fs.mkdirSync(d,{recursive:true});fs.appendFileSync(process.env.GITHUB_ENV,'GRADLE_USER_HOME='+d+'\n')" || exit /b 1
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Android SDK 36
-        shell: bash
+      - name: Reuse the admitted Android SDK and provision only missing components
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+          @echo off
+          if not exist "%ANDROID_SDK_ROOT%\cmdline-tools\latest\bin\sdkmanager.bat" exit /b 13
+          if not exist "%ANDROID_SDK_ROOT%\platforms\android-36\android.jar" call "%ANDROID_SDK_ROOT%\cmdline-tools\latest\bin\sdkmanager.bat" --sdk_root="%ANDROID_SDK_ROOT%" "platforms;android-36" || exit /b 1
+          if not exist "%ANDROID_SDK_ROOT%\build-tools\36.0.0\aapt.exe" call "%ANDROID_SDK_ROOT%\cmdline-tools\latest\bin\sdkmanager.bat" --sdk_root="%ANDROID_SDK_ROOT%" "build-tools;36.0.0" || exit /b 1
       - name: Unit tests and debug build (NO production keys)
-        shell: bash
-        run: |
-          chmod +x ./gradlew
-          for attempt in 1 2 3; do
-            if ./gradlew --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug; then
-              exit 0
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Build failed after three attempts."
-              exit 1
-            fi
-            echo "Retrying after transient dependency/network failure: attempt $attempt"
-            sleep 25
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Jarvis-Android-unsigned-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 3
-          if-no-files-found: error
+        run: call gradlew.bat --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug || exit /b 1
+      - name: Retain verified output in existing private runner custody
+        if: success()
+        env:
+          STARS_ARTIFACT_PATHS: app/build/outputs/apk/debug/app-debug.apk
+          STARS_CUSTODY_MISSING: error
+          STARS_CUSTODY_SLOT: s7
+          STARS_MATRIX_INDEX: '0'
+        run: '"C:\Program Files\Python315\python.exe" -I -B "C:\ProgramData\STARS\CI\shared\runner-custody\git-ab84c20f0f5abe9b662350554549d3c755daeb62\capture_outputs.py" || exit /b 1'
